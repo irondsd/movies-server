@@ -2,7 +2,7 @@ name: movies-server
 
 services:
   movies:
-    image: nginx:stable-alpine@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a
+    build: .
     user: "${MOVIES_UID:-501}:${MOVIES_GID:-20}"
     entrypoint: ["nginx"]
     command: ["-g", "daemon off;"]
@@ -19,10 +19,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - type: bind
-        source: ./nginx.conf
-        target: /etc/nginx/nginx.conf
-        read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,mode=1777
     healthcheck:

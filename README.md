@@ -1,7 +1,7 @@
 # Movies Server
 
 A simple HTTP server for watching movies stored on your Mac in Kodi over your home network.
-Runs with Docker Compose on OrbStack using the official nginx image.
+Runs on OrbStack using a local image built from the official nginx image.
 Provides a browsable file index and HTTP Range support for seeking. Movies stay on your Mac;
 the container mounts only the selected folder, with read-only access.
 
@@ -22,32 +22,36 @@ Set `MOVIES_UID` and `MOVIES_GID` to the folder owner's user and group IDs
 (run `id -u` and `id -g` for your current user). The defaults are `501:20`.
 Local settings in `.env` are excluded from Git.
 
-## Start and stop
+## Create the server
 
-Run these commands from the project directory:
+Run this command from the project directory:
 
 ```sh
-# Create and start the container, or apply configuration changes.
-docker --context orbstack compose up -d
-
-# Stop the server.
-docker --context orbstack compose stop
-
-# Start an existing container.
-docker --context orbstack compose start
-
-# Check its status.
-docker --context orbstack compose ps
+docker --context orbstack compose up -d --build
 ```
 
-After the first launch, OrbStack shows the **movies-server** project with a
-**movies** container. You can start and stop it using the OrbStack app.
+The build copies `nginx.conf` into the local image. The container keeps its port
+and mount settings, so you can remove the local checkout after setup. Keep the
+movie folder available at the path set by `MOVIES_DIR`.
+
+## Start and stop
+
+Use the OrbStack app to start or stop the **movies** container under
+**movies-server**, or run these commands from any directory:
+
+```sh
+docker --context orbstack stop movies-server-movies-1
+docker --context orbstack start movies-server-movies-1
+```
+
 Automatic restarts are disabled (`restart: "no"`), so start the server manually
 after restarting Docker or OrbStack.
 
-After editing `.env`, run `docker --context orbstack compose up -d` to apply the changes.
-To remove the container, run `docker --context orbstack compose down`.
-Your movie files remain untouched.
+To recreate the server after reinstalling macOS or removing the container,
+clone the repo, set up `.env` again, and run the build command above. Use the
+same command from the checkout after editing `.env` or `nginx.conf`.
+To remove the container, run `docker --context orbstack compose down` from
+the checkout. Your movie files remain untouched.
 
 ## Kodi
 
@@ -73,13 +77,13 @@ Keep your laptop lid open.
 
 Reserve your Mac's LAN address on your router to keep the Kodi source URL stable.
 If the address changes, update both `.env` and the Kodi source, then run
-`docker --context orbstack compose up -d`.
+`docker --context orbstack compose up -d --build`.
 
 ## Updating nginx
 
-The nginx image is pinned by digest for reproducibility. To update it, replace
-the image digest in `compose.yaml` with the current digest of the official
-`nginx:stable-alpine` image, then run `docker --context orbstack compose up -d`.
+The base nginx image is pinned by digest for reproducibility. To update it,
+replace the digest in `Dockerfile` with the current digest of the official
+`nginx:stable-alpine` image, then run `docker --context orbstack compose up -d --build`.
 
 ## References
 
