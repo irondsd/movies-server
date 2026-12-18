@@ -1,9 +1,8 @@
 # Movies Server
 
-A simple HTTP server for watching movies stored on your Mac in Kodi over your home network.
-Runs on OrbStack using a local image built from the official nginx image.
-Provides a browsable file index and HTTP Range support for seeking. Movies stay on your Mac;
-the container mounts only the selected folder, with read-only access.
+A simple HTTP server for watching local movies in Kodi over your home network.
+Runs on Docker Engine on Linux or OrbStack on macOS. The container mounts the
+selected folder read-only and provides a browsable file index and HTTP Range support for seeking.
 
 ## Setup
 
@@ -14,18 +13,28 @@ cd docker
 cp .env.example .env
 ```
 
-Set `BIND_IP` in `.env` to your Mac's LAN IPv4 address. You can find it in
-System Settings → Wi-Fi → Details → TCP/IP. By default, the server is accessible
-only from the Mac itself.
+Set `BIND_IP` in `.env` to the host's LAN IPv4 address. On Linux, use
+`ip -br -4 addr` and look for the interface connected to your home network.
+On macOS, look in System Settings → Wi-Fi → Details → TCP/IP. The default
+`127.0.0.1` allows access from the host only.
 
-`MOVIES_DIR` defaults to `$HOME/Movies`. The folder must already exist.
-Set `MOVIES_UID` and `MOVIES_GID` to the folder owner's user and group IDs
-(run `id -u` and `id -g` for your current user). The defaults are `501:20`.
+Set `MOVIES_DIR` to the absolute path of the folder, such as `/srv/hdd/movies`.
+The default is `$HOME/Movies`. If the folder is on a separate drive, mount the
+drive before starting the container. Set `MOVIES_UID` and `MOVIES_GID` to the
+numeric IDs of a user and group with access to the library. If your account
+owns the folder, run `id -u` and `id -g` to get those IDs. The defaults `501:20`
+are for macOS.
 Local settings in `.env` are excluded from Git.
 
 ## Create the server
 
-Run the following commands from `docker/`. Start OrbStack first on macOS. On a home server with Docker Engine, omit `--context orbstack` throughout.
+Run the following command from `docker/` on a Linux host with Docker Engine:
+
+```sh
+docker compose up -d --build
+```
+
+On macOS, start OrbStack first and select its Docker context:
 
 ```sh
 docker --context orbstack compose up -d --build
@@ -37,22 +46,23 @@ movie folder available at the path set by `MOVIES_DIR`.
 
 ## Start and stop
 
-Use the OrbStack app to start or stop the **movies** container under
-**movies-server**, or run these commands from any directory:
+Run these commands from any directory. On OrbStack, add `--context orbstack`
+after `docker`, or use the OrbStack app to start or stop the **movies** container
+under **movies-server**.
 
 ```sh
-docker --context orbstack stop movies-server-movies-1
-docker --context orbstack start movies-server-movies-1
+docker stop movies-server-movies-1
+docker start movies-server-movies-1
 ```
 
 Automatic restarts are disabled (`restart: "no"`), so start the server manually
 after restarting Docker or OrbStack.
 
-To recreate the server after reinstalling macOS or removing the container,
+To recreate the server after reinstalling the host OS or removing the container,
 clone the repo, set up `.env` again, and run the build command above. Use the
 same command from `docker/` after editing `.env` or `nginx.conf`.
-To remove the container, run `docker --context orbstack compose down` from
-`docker/`. Your movie files remain untouched.
+To remove the container, run `docker compose down` from `docker/` with the same
+Docker context used for setup. Your movie files remain untouched.
 
 ## Kodi
 
@@ -60,6 +70,8 @@ Add `http://<BIND_IP>:8765/` as an HTTP source under
 Videos → Files → Add videos → Browse → Add network location
 (protocol: Web server directory / HTTP). If you changed `PORT`, use that port instead.
 No username or password is required. An existing source using the same URL will keep working.
+If you also run the native Mac app, add each host's URL as a separate source in
+Kodi. Both hosts can use port 8765 and a folder named `movies`.
 
 Add movies to the shared folder and refresh the directory in Kodi.
 The server does not transcode video; format support depends on your TV and Kodi.
@@ -76,15 +88,15 @@ invoke macOS `caffeinate`. To prevent idle sleep while watching, run
 `caffeinate -i` in a separate Terminal window and press Ctrl+C when finished.
 Keep your laptop lid open.
 
-Reserve your Mac's LAN address on your router to keep the Kodi source URL stable.
+Reserve the host's LAN address on your router to keep the Kodi source URL stable.
 If the address changes, update both `.env` and the Kodi source, then run
-`docker --context orbstack compose up -d --build`.
+the build command for your host from `docker/`.
 
 ## Updating nginx
 
 The base nginx image is pinned by digest for reproducibility. To update it,
 replace the digest in `Dockerfile` with the current digest of the official
-`nginx:stable-alpine` image, then run `docker --context orbstack compose up -d --build`.
+`nginx:stable-alpine` image, then run the build command for your host.
 
 ## References
 
